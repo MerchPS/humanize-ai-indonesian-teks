@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Humanize AI Indonesian Text</title>
+    <title>Humanize AI Indonesian Text - Tools Penyempurna Teks AI</title>
     <style>
         :root {
             --primary-color: #4a6fa5;
@@ -280,6 +280,34 @@
         @keyframes spin {
             to { transform: rotate(360deg); }
         }
+        
+        .ai-score {
+            margin-top: 15px;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: var(--border-radius);
+            text-align: center;
+        }
+        
+        .score-bar {
+            height: 10px;
+            background-color: #e0e0e0;
+            border-radius: 5px;
+            margin: 10px 0;
+            overflow: hidden;
+        }
+        
+        .score-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--success-color), var(--warning-color), var(--error-color));
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+        
+        .score-text {
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
     </style>
 </head>
 <body>
@@ -355,6 +383,14 @@
                     <span id="output-char-count">0 karakter</span>
                     <span id="output-word-count">0 kata</span>
                 </div>
+                
+                <div class="ai-score">
+                    <p>Tingkat Kemiripan AI:</p>
+                    <div class="score-bar">
+                        <div class="score-fill" id="ai-score-fill"></div>
+                    </div>
+                    <p class="score-text" id="ai-score-text">0%</p>
+                </div>
             </div>
         </div>
         
@@ -387,72 +423,99 @@
         const outputWordCount = document.getElementById('output-word-count');
         const loading = document.getElementById('loading');
         const notification = document.getElementById('notification');
+        const aiScoreFill = document.getElementById('ai-score-fill');
+        const aiScoreText = document.getElementById('ai-score-text');
         
-        // Update statistik input
-        inputText.addEventListener('input', updateInputStats);
-        
-        // Update nilai intensitas
-        intensityRange.addEventListener('input', function() {
-            intensityValue.textContent = `${this.value}%`;
-        });
-        
-        // Bersihkan input
-        clearBtn.addEventListener('click', function() {
-            inputText.value = '';
-            outputText.value = '';
+        // Inisialisasi
+        document.addEventListener('DOMContentLoaded', function() {
             updateInputStats();
             updateOutputStats();
-        });
-        
-        // Salin teks output
-        copyBtn.addEventListener('click', function() {
-            if (outputText.value.trim() === '') return;
+            updateAiScore(0);
             
-            outputText.select();
-            document.execCommand('copy');
+            // Event listener untuk input teks
+            inputText.addEventListener('input', updateInputStats);
             
-            showNotification('Teks berhasil disalin!');
-        });
-        
-        // Unduh teks
-        downloadBtn.addEventListener('click', function() {
-            if (outputText.value.trim() === '') return;
+            // Event listener untuk range intensitas
+            intensityRange.addEventListener('input', function() {
+                intensityValue.textContent = `${this.value}%`;
+            });
             
-            const blob = new Blob([outputText.value], { type: 'text/plain' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'teks-humanize.txt';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            
-            showNotification('File berhasil diunduh!');
-        });
-        
-        // Proses humanisasi
-        humanizeBtn.addEventListener('click', function() {
-            const text = inputText.value.trim();
-            if (text === '') {
-                showNotification('Masukkan teks terlebih dahulu!', 'error');
-                return;
-            }
-            
-            loading.style.display = 'block';
-            
-            // Simulasi proses humanisasi (dalam implementasi nyata, ini akan memanggil API atau algoritma)
-            setTimeout(() => {
-                const intensity = parseInt(intensityRange.value) / 100;
-                const style = styleSelect.value;
-                const humanizedText = humanizeText(text, intensity, style);
-                
-                outputText.value = humanizedText;
+            // Event listener untuk tombol clear
+            clearBtn.addEventListener('click', function() {
+                inputText.value = '';
+                outputText.value = '';
+                updateInputStats();
                 updateOutputStats();
-                loading.style.display = 'none';
+                updateAiScore(0);
+                showNotification('Teks berhasil dibersihkan!');
+            });
+            
+            // Event listener untuk tombol copy
+            copyBtn.addEventListener('click', function() {
+                if (outputText.value.trim() === '') {
+                    showNotification('Tidak ada teks untuk disalin!', 'error');
+                    return;
+                }
                 
-                showNotification('Teks berhasil di-humanize!');
-            }, 1500);
+                outputText.select();
+                navigator.clipboard.writeText(outputText.value)
+                    .then(() => {
+                        showNotification('Teks berhasil disalin!');
+                    })
+                    .catch(err => {
+                        console.error('Gagal menyalin teks: ', err);
+                        showNotification('Gagal menyalin teks!', 'error');
+                    });
+            });
+            
+            // Event listener untuk tombol download
+            downloadBtn.addEventListener('click', function() {
+                if (outputText.value.trim() === '') {
+                    showNotification('Tidak ada teks untuk diunduh!', 'error');
+                    return;
+                }
+                
+                const blob = new Blob([outputText.value], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'teks-humanize.txt';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                showNotification('File berhasil diunduh!');
+            });
+            
+            // Event listener untuk tombol humanize
+            humanizeBtn.addEventListener('click', function() {
+                const text = inputText.value.trim();
+                if (text === '') {
+                    showNotification('Masukkan teks terlebih dahulu!', 'error');
+                    return;
+                }
+                
+                loading.style.display = 'block';
+                
+                // Simulasi proses humanisasi dengan delay
+                setTimeout(() => {
+                    const intensity = parseInt(intensityRange.value) / 100;
+                    const style = styleSelect.value;
+                    const humanizedText = humanizeText(text, intensity, style);
+                    
+                    outputText.value = humanizedText;
+                    updateOutputStats();
+                    
+                    // Hitung skor AI (semakin rendah semakin baik)
+                    const aiScore = calculateAiScore(humanizedText);
+                    updateAiScore(aiScore);
+                    
+                    loading.style.display = 'none';
+                    
+                    showNotification('Teks berhasil di-humanize!');
+                }, 1500);
+            });
         });
         
         // Fungsi untuk update statistik input
@@ -475,17 +538,31 @@
             outputWordCount.textContent = `${words} kata`;
         }
         
+        // Fungsi untuk update skor AI
+        function updateAiScore(score) {
+            aiScoreFill.style.width = `${score}%`;
+            aiScoreText.textContent = `${score}%`;
+            
+            if (score < 30) {
+                aiScoreFill.style.background = 'linear-gradient(90deg, var(--success-color), #27ae60)';
+            } else if (score < 70) {
+                aiScoreFill.style.background = 'linear-gradient(90deg, var(--warning-color), #e67e22)';
+            } else {
+                aiScoreFill.style.background = 'linear-gradient(90deg, var(--error-color), #c0392b)';
+            }
+        }
+        
         // Fungsi untuk menampilkan notifikasi
         function showNotification(message, type = 'success') {
             notification.textContent = message;
             notification.className = 'notification';
             
             if (type === 'error') {
-                notification.style.backgroundColor = var(--error-color);
+                notification.style.backgroundColor = 'var(--error-color)';
             } else if (type === 'warning') {
-                notification.style.backgroundColor = var(--warning-color);
+                notification.style.backgroundColor = 'var(--warning-color)';
             } else {
-                notification.style.backgroundColor = var(--success-color);
+                notification.style.backgroundColor = 'var(--success-color)';
             }
             
             notification.classList.add('show');
@@ -495,51 +572,122 @@
             }, 3000);
         }
         
-        // Algoritma humanisasi teks (simulasi)
+        // Algoritma humanisasi teks yang lebih canggih
         function humanizeText(text, intensity, style) {
-            // Dalam implementasi nyata, ini akan menggunakan algoritma yang lebih canggih
-            // Berikut adalah simulasi sederhana
-            
             let result = text;
             
-            // Variasi berdasarkan intensitas
-            if (intensity > 0.3) {
-                // Ganti beberapa kata dengan sinonim sederhana
-                result = result.replace(/sangat/g, 'amat');
-                result = result.replace(/dapat/g, 'bisa');
-                result = result.replace(/melakukan/g, 'mengerjakan');
-                result = result.replace(/menggunakan/g, 'memakai');
-                result = result.replace(/memiliki/g, 'mempunyai');
-            }
+            // Daftar sinonim untuk kata-kata umum AI
+            const synonyms = {
+                'sangat': ['amat', 'benar-benar', 'sungguh', 'terlalu', 'luar biasa'],
+                'dapat': ['bisa', 'mampu', 'sanggup', 'dapat melakukan'],
+                'melakukan': ['mengerjakan', 'menjalankan', 'melaksanakan', 'mengeksekusi'],
+                'menggunakan': ['memakai', 'mempergunakan', 'memanfaatkan', 'menerapkan'],
+                'memiliki': ['mempunyai', 'memegang', 'menyimpan', 'terdapat'],
+                'akan': ['bakal', 'hendak', 'bermaksud', 'rencananya'],
+                'tetapi': ['namun', 'tapi', 'akan tetapi', 'meskipun demikian'],
+                'karena': ['sebab', 'karena itu', 'oleh karena', 'dikarenakan'],
+                'jika': ['apabila', 'bila', 'kalau', 'jikalau'],
+                'untuk': ['bagi', 'guna', 'demi', 'dalam rangka'],
+                'dengan': ['bersama', 'memakai', 'melalui', 'dengan menggunakan'],
+                'adalah': ['merupakan', 'ialah', 'yaitu', 'yakni'],
+                'pada': ['di', 'dalam', 'pada saat', 'ketika'],
+                'sebagai': ['menjadi', 'berperan sebagai', 'bertindak sebagai'],
+                'dari': ['berasal dari', 'mulai dari', 'dari pada']
+            };
             
-            if (intensity > 0.6) {
-                // Ubah struktur beberapa kalimat
-                const sentences = result.split('. ');
-                for (let i = 0; i < sentences.length; i++) {
-                    if (i % 3 === 0 && sentences[i].length > 20) {
-                        // Tambahkan kata penghubung di beberapa kalimat
-                        const connectors = ['Selain itu, ', 'Di sisi lain, ', 'Sementara itu, ', 'Namun, '];
-                        const randomConnector = connectors[Math.floor(Math.random() * connectors.length)];
-                        sentences[i] = randomConnector + sentences[i];
+            // Ganti kata dengan sinonim berdasarkan intensitas
+            Object.keys(synonyms).forEach(word => {
+                const regex = new RegExp(`\\b${word}\\b`, 'gi');
+                result = result.replace(regex, (match) => {
+                    // Gunakan sinonim berdasarkan intensitas
+                    if (Math.random() < intensity) {
+                        const synonymList = synonyms[word.toLowerCase()];
+                        const randomIndex = Math.floor(Math.random() * synonymList.length);
+                        return synonymList[randomIndex];
                     }
-                }
-                result = sentences.join('. ');
+                    return match;
+                });
+            });
+            
+            // Ubah struktur kalimat berdasarkan intensitas
+            if (intensity > 0.5) {
+                const sentences = result.split(/[.!?]+/);
+                let newSentences = [];
+                
+                sentences.forEach(sentence => {
+                    if (sentence.trim().length > 0) {
+                        let newSentence = sentence.trim();
+                        
+                        // Tambahkan variasi pada awal kalimat
+                        if (Math.random() < intensity * 0.7) {
+                            const starters = [
+                                'Perlu diketahui bahwa ', 
+                                'Sebagai informasi, ', 
+                                'Hal yang menarik adalah ', 
+                                'Perlu diingat bahwa ',
+                                'Pada dasarnya, ',
+                                'Sebagai catatan, ',
+                                'Yang perlu diperhatikan adalah ',
+                                'Tidak dapat dipungkiri bahwa '
+                            ];
+                            const randomStarter = starters[Math.floor(Math.random() * starters.length)];
+                            newSentence = randomStarter + newSentence.toLowerCase();
+                        }
+                        
+                        // Ubah urutan kata dalam beberapa kalimat
+                        if (Math.random() < intensity * 0.3 && newSentence.split(' ').length > 5) {
+                            const words = newSentence.split(' ');
+                            if (words.length > 3) {
+                                // Tukar posisi kata pertama dan kedua
+                                [words[0], words[1]] = [words[1], words[0]];
+                                newSentence = words.join(' ');
+                            }
+                        }
+                        
+                        newSentences.push(newSentence);
+                    }
+                });
+                
+                result = newSentences.join('. ') + '.';
             }
             
             // Sesuaikan dengan gaya penulisan
             switch(style) {
                 case 'casual':
-                    result = result.replace(/akan/g, 'bakal');
                     result = result.replace(/sedang/g, 'lagi');
-                    result = result.replace(/tetapi/g, 'tapi');
+                    result = result.replace(/apabila/g, 'kalau');
+                    result = result.replace(/namun/g, 'tapi');
+                    result = result.replace(/terdapat/g, 'ada');
+                    result = result.replace(/mempunyai/g, 'punya');
+                    result = result.replace(/melaksanakan/g, 'ngelakuin');
+                    result = result.replace(/menggunakan/g, 'pake');
                     break;
+                    
                 case 'creative':
-                    // Tambahkan metafora sederhana
+                    // Tambahkan metafora dan bahasa yang lebih hidup
                     const metaphors = [
                         ' seperti lukisan indah di pagi hari',
                         ' bagaikan aliran sungai yang tenang',
-                        ' laksana embun di daun yang bersinar'
+                        ' laksana embun di daun yang bersinar',
+                        ' ibarat pelangi setelah hujan',
+                        ' serupa dengan melodi yang merdu',
+                        ' bak permata yang berkilauan'
                     ];
+                    
+                    const creativeWords = [
+                        'menakjubkan', 'memukau', 'fenomenal', 'spektakuler', 
+                        'mengesankan', 'luar biasa', 'fantastis', 'memesona'
+                    ];
+                    
+                    // Ganti beberapa kata dengan versi yang lebih kreatif
+                    creativeWords.forEach(word => {
+                        const regex = new RegExp(`\\b${word}\\b`, 'gi');
+                        if (Math.random() < intensity * 0.5) {
+                            result = result.replace(regex, creativeWords[Math.floor(Math.random() * creativeWords.length)]);
+                        }
+                    });
+                    
+                    // Tambahkan metafora di beberapa kalimat
                     const sentences = result.split('. ');
                     if (sentences.length > 2) {
                         const randomIndex = Math.floor(Math.random() * (sentences.length - 2)) + 1;
@@ -547,19 +695,107 @@
                     }
                     result = sentences.join('. ');
                     break;
+                    
                 case 'academic':
                     result = result.replace(/bisa/g, 'dapat');
                     result = result.replace(/bakal/g, 'akan');
                     result = result.replace(/tapi/g, 'namun');
+                    result = result.replace(/pake/g, 'menggunakan');
+                    result = result.replace(/nggak/g, 'tidak');
+                    result = result.replace(/gak/g, 'tidak');
+                    
+                    // Tambahkan istilah akademik
+                    const academicTerms = [
+                        'berdasarkan penelitian', 
+                        'dalam konteks ini', 
+                        'dapat disimpulkan bahwa',
+                        'berdasarkan teori',
+                        'menurut para ahli',
+                        'dalam perspektif'
+                    ];
+                    
+                    if (Math.random() < intensity * 0.4) {
+                        const randomTerm = academicTerms[Math.floor(Math.random() * academicTerms.length)];
+                        const sentences = result.split('. ');
+                        if (sentences.length > 0) {
+                            sentences[0] = randomTerm + ', ' + sentences[0].toLowerCase();
+                            result = sentences.join('. ');
+                        }
+                    }
                     break;
             }
+            
+            // Tambahkan variasi pada panjang kalimat
+            const finalSentences = result.split('. ');
+            let finalResult = [];
+            
+            finalSentences.forEach(sentence => {
+                if (sentence.trim().length > 0) {
+                    // Untuk beberapa kalimat, buat lebih pendek atau lebih panjang
+                    if (Math.random() < intensity * 0.3) {
+                        if (sentence.split(' ').length > 12) {
+                            // Pecah kalimat panjang menjadi dua
+                            const words = sentence.split(' ');
+                            const midPoint = Math.floor(words.length / 2);
+                            const firstPart = words.slice(0, midPoint).join(' ');
+                            const secondPart = words.slice(midPoint).join(' ');
+                            finalResult.push(firstPart + '.');
+                            finalResult.push(secondPart);
+                        } else if (sentence.split(' ').length < 5) {
+                            // Gabungkan dengan kalimat berikutnya jika memungkinkan
+                            finalResult.push(sentence);
+                        } else {
+                            finalResult.push(sentence);
+                        }
+                    } else {
+                        finalResult.push(sentence);
+                    }
+                }
+            });
+            
+            result = finalResult.join('. ');
             
             return result;
         }
         
-        // Inisialisasi
-        updateInputStats();
-        updateOutputStats();
+        // Fungsi untuk menghitung skor AI (semakin rendah semakin baik)
+        function calculateAiScore(text) {
+            let score = 50; // Skor dasar
+            
+            // Analisis berdasarkan karakteristik teks AI
+            const sentences = text.split(/[.!?]+/);
+            const words = text.split(/\s+/);
+            
+            // Hitung rata-rata panjang kalimat
+            const avgSentenceLength = words.length / sentences.length;
+            
+            // Teks AI cenderung memiliki kalimat yang lebih panjang
+            if (avgSentenceLength > 15) score += 15;
+            else if (avgSentenceLength > 10) score += 10;
+            else if (avgSentenceLength < 5) score -= 10;
+            
+            // Hitung variasi panjang kalimat
+            const sentenceLengths = sentences.map(s => s.split(/\s+/).length);
+            const lengthVariance = Math.max(...sentenceLengths) - Math.min(...sentenceLengths);
+            
+            // Variasi yang rendah menunjukkan kemungkinan AI
+            if (lengthVariance < 5) score += 10;
+            
+            // Cek penggunaan kata yang terlalu formal/berulang
+            const formalWords = ['sangat', 'dapat', 'melakukan', 'menggunakan', 'memiliki'];
+            let formalWordCount = 0;
+            
+            formalWords.forEach(word => {
+                const regex = new RegExp(`\\b${word}\\b`, 'gi');
+                const matches = text.match(regex);
+                if (matches) formalWordCount += matches.length;
+            });
+            
+            if (formalWordCount > 5) score += 10;
+            
+            // Batasi skor antara 0-100
+            return Math.min(100, Math.max(0, score));
+        }
     </script>
 </body>
 </html>
